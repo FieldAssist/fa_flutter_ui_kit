@@ -1,17 +1,19 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 import 'package:fa_flutter_core/fa_flutter_core.dart';
 import 'package:vector_graphics_compiler/vector_graphics_compiler.dart';
 
-/// Loads the remote SVG icon a `NetworkSvgIcon` draws.
+/// Loads the SVG icon a `NetworkSvgIcon` or `FileSvgIcon` draws.
 ///
-/// flutter_svg parses whatever body it is given (an Azure 404 is an
-/// `<Error>` XML page) and leaks a parse failure as an uncaught async error,
-/// even with an `errorBuilder`; the app reports that as fatal. So the icon is
-/// downloaded and parsed here first, and anything that fails emits null,
-/// and the widget shows its error widget instead.
+/// flutter_svg parses whatever it is given (an Azure 404 is an `<Error>` XML
+/// page; an uploaded icon may be a PNG) and leaks a parse failure as an
+/// uncaught async error, even with an `errorBuilder`; the app reports that as
+/// fatal. So the icon is downloaded or read and parsed here first, and
+/// anything that fails emits null, and the widget shows its error widget
+/// instead.
 class NetworkSvgIconBloc {
   NetworkSvgIconBloc({Dio? dio}) : _dio = dio ?? _sharedDio;
 
@@ -61,6 +63,26 @@ class NetworkSvgIconBloc {
       return null;
     }
     return _drawable(utf8.decode(bytes ?? const [], allowMalformed: true));
+  }
+
+  /// Loads the icon in the local file at [path]. Read every time, not cached
+  /// like [load]: an app may rewrite an icon file in place.
+  Future<void> loadFile(String path) async {
+    final svg = await _read(path);
+    // The widget may have been disposed while the file was read.
+    if (!_svgSubject.isClosed) {
+      _svgSubject.add(svg);
+    }
+  }
+
+  Future<String?> _read(String path) async {
+    final List<int> bytes;
+    try {
+      bytes = await File(path).readAsBytes();
+    } on FileSystemException {
+      return null;
+    }
+    return _drawable(utf8.decode(bytes, allowMalformed: true));
   }
 
   void dispose() {
