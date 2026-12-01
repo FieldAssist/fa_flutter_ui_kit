@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -152,4 +153,72 @@ void main() {
 
     await expectLater(load, completes);
   });
+
+  group('loadFile:', () {
+    const path = '/icons/7.jpg';
+
+    /// Loads [path] with [disk] as the file system: path → bytes.
+    Future<void> loadFile(Map<String, List<int>> disk) {
+      bloc = NetworkSvgIconBloc();
+      return IOOverrides.runZoned(
+        () => bloc.loadFile(path),
+        createFile: (path) => _FakeFile(path, disk[path]),
+      );
+    }
+
+    test('PNG carrying Adobe XMP metadata → emits null', () async {
+      // A raster icon: its XMP block reads as an SVG `x` attribute.
+      await loadFile({
+        path: [
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, // PNG signature
+          ...utf8.encode('<x:xmpmeta xmlns:x="adobe:ns:meta/"></x:xmpmeta>'),
+        ],
+      });
+
+      expect(bloc.svgStream.value, isNull);
+    });
+
+    test('file missing → emits null', () async {
+      await loadFile({});
+
+      expect(bloc.svgStream.value, isNull);
+    });
+
+    test('SVG file → emits the SVG text', () async {
+      await loadFile({path: utf8.encode(_svg)});
+
+      expect(bloc.svgStream.value, _svg);
+    });
+
+    test('file rewritten since another bloc loaded it → emits the new text',
+        () async {
+      const before = '<svg xmlns="http://www.w3.org/2000/svg" width="1" '
+          'height="1"/>';
+      await loadFile({path: utf8.encode(before)});
+      bloc.dispose();
+
+      await loadFile({path: utf8.encode(_svg)});
+
+      // the app rewrites an icon file in place when its icon changes
+      expect(bloc.svgStream.value, _svg);
+    });
+  });
+}
+
+/// A file whose content is [_bytes]; null means it does not exist.
+class _FakeFile extends Fake implements File {
+  _FakeFile(this.path, this._bytes);
+
+  @override
+  final String path;
+  final List<int>? _bytes;
+
+  @override
+  Future<Uint8List> readAsBytes() async {
+    final bytes = _bytes;
+    if (bytes == null) {
+      throw PathNotFoundException(path, const OSError());
+    }
+    return Uint8List.fromList(bytes);
+  }
 }
