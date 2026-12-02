@@ -316,8 +316,12 @@ class CameraImagePageState extends State<CameraImagePage> {
     }
   }
 
-  CameraController getCameraController() =>
-      CameraController(_camera!, ResolutionPreset.veryHigh);
+  // Stills never record sound; audio on makes Android ask for the mic.
+  CameraController getCameraController() => CameraController(
+        _camera!,
+        ResolutionPreset.veryHigh,
+        enableAudio: false,
+      );
 
   Future<void> initController() async {
     // init() gets here after awaiting the camera list, so the page may already
