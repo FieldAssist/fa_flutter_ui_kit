@@ -1,5 +1,6 @@
 import 'package:fa_flutter_core/fa_flutter_core.dart';
-import 'package:fa_flutter_ui_kit/src/core/location_info/location_info.dart';
+import 'package:fa_flutter_ui_kit/fa_flutter_ui_kit.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,5 +39,35 @@ void main() {
       locationInfo.isLocationEnabled(),
       throwsA(isA<PlatformException>()),
     );
+  });
+
+  testWidgets(
+      'location-off page: Retry tapped again before the first tap closes it '
+      '→ closes only that page', (tester) async {
+    var isServiceOn = false;
+    GeolocatorPlatform.instance =
+        FakeGeolocatorPlatform(() async => isServiceOn);
+    final navKey = GlobalKey<NavigatorState>();
+    locationInfo = LocationInfoImpl(navKey: navKey);
+    await tester.pumpWidget(
+      MaterialApp(navigatorKey: navKey, home: const Text('home')),
+    );
+    locationInfo.startLocationServiceCheckTimer();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    final retry =
+        tester.widget<AppErrorPage>(find.byType(AppErrorPage)).onRetryTap!;
+    isServiceOn = true;
+
+    // three taps start before the first one's location check returns
+    retry();
+    retry();
+    retry();
+    await tester.pumpAndSettle();
+    // Retry restarts the 1 s check; stop it so the test can end
+    locationInfo.locationCheckTimer?.cancel();
+
+    // the queued taps must not pop the page under the location-off page
+    expect(find.text('home'), findsOneWidget);
   });
 }

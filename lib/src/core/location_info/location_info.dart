@@ -245,7 +245,7 @@ class LocationInfoImpl implements LocationInfo {
   Future<void> _onLocationFetch(Position location) async {
     final locationData = await _parseLocation(location);
     _setLocation(locationData);
-    _startLocationServiceCheckTimer();
+    startLocationServiceCheckTimer();
     if (isMobile) {
       _startLocationFetchStream();
     } else {
@@ -264,7 +264,8 @@ class LocationInfoImpl implements LocationInfo {
     await _onLocationFetch(location);
   }
 
-  void _startLocationServiceCheckTimer() {
+  @visibleForTesting
+  void startLocationServiceCheckTimer() {
     final isTimerActive = locationCheckTimer?.isActive ?? false;
     if (!isTimerActive) {
       locationCheckTimer =
@@ -274,34 +275,38 @@ class LocationInfoImpl implements LocationInfo {
         if (!_checkPermission || !geolocationStatus) {
           t.cancel();
           if (navKey != null) {
-            await navKey!.currentState?.push(
-              MaterialPageRoute(
-                builder: (_) => AppErrorPage(
-                  LocationException(
-                    '${Constants.locationNotAvailable}'
-                    '',
-                  ),
-                  onRetryTap: () async {
-                    final _checkPermission =
-                        await isLocationPermissionGranted();
-                    final geolocationStatus = await isLocationEnabled();
-                    if (_checkPermission && geolocationStatus) {
-                      navKey!.currentState?.pop();
-                      _startLocationServiceCheckTimer();
-                      try {
-                        await initLocation();
-                      } on LocationException catch (e, s) {
-                        // initLocation still failed, most often no fix in
-                        // time. The check timer above is running again, and
-                        // the AppErrorPage drops this callback's future, so a
-                        // throw would only be uncaught.
-                        logger.w('Location: retry failed: $e\n$s');
-                      }
-                    }
-                  },
+            late final MaterialPageRoute<void> errorRoute;
+            errorRoute = MaterialPageRoute(
+              builder: (_) => AppErrorPage(
+                LocationException(
+                  '${Constants.locationNotAvailable}'
+                  '',
                 ),
+                onRetryTap: () async {
+                  final _checkPermission = await isLocationPermissionGranted();
+                  final geolocationStatus = await isLocationEnabled();
+                  // A tap made while an earlier one was still checking finds
+                  // this page already closed. Popping again would close the
+                  // app's own pages, then throw on an empty navigator.
+                  if (_checkPermission &&
+                      geolocationStatus &&
+                      errorRoute.isCurrent) {
+                    errorRoute.navigator!.pop();
+                    startLocationServiceCheckTimer();
+                    try {
+                      await initLocation();
+                    } on LocationException catch (e, s) {
+                      // initLocation still failed, most often no fix in
+                      // time. The check timer above is running again, and
+                      // the AppErrorPage drops this callback's future, so a
+                      // throw would only be uncaught.
+                      logger.w('Location: retry failed: $e\n$s');
+                    }
+                  }
+                },
               ),
             );
+            await navKey!.currentState?.push(errorRoute);
           }
         }
       });
