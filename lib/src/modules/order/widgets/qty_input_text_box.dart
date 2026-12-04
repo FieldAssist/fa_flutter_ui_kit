@@ -240,15 +240,7 @@ class _QtyInputTextBoxState extends State<QtyInputTextBox> {
           widget.qtyTextTrailingIcon == null
               ? Text(
                   widget.qtyText ?? "",
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        // Bump the price label to 10 on tablets (8 on phones);
-                        // an 8px base is too small once magnified on a tablet.
-                        fontSize:
-                            MediaQuery.of(context).size.shortestSide >= 600
-                                ? 12
-                                : 8,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: _qtyTextStyle(context),
                 )
               : GestureDetector(
                   onTap: widget.onQtyTextTap,
@@ -257,12 +249,7 @@ class _QtyInputTextBoxState extends State<QtyInputTextBox> {
                     children: [
                       Text(
                         widget.qtyText ?? "",
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontSize:
-                                MediaQuery.of(context).size.shortestSide >= 600
-                                    ? 12
-                                    : 8,
-                            fontWeight: FontWeight.bold),
+                        style: _qtyTextStyle(context),
                       ),
                       if (widget.qtyTextTrailingIcon != null)
                         widget.qtyTextTrailingIcon!,
@@ -271,6 +258,16 @@ class _QtyInputTextBoxState extends State<QtyInputTextBox> {
                 ),
       ],
     );
+  }
+
+  /// Style of the price label under the box: 16 on tablets, 10 on phones.
+  /// Smaller sizes were unreadable on the SKU cards, especially on tablets.
+  TextStyle? _qtyTextStyle(BuildContext context) {
+    final isTablet = MediaQuery.of(context).size.shortestSide >= 600;
+    return Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontSize: isTablet ? 16 : 10,
+          fontWeight: FontWeight.bold,
+        );
   }
 
   void _onRemoveBtnPressed() {
