@@ -1,16 +1,25 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:camera_platform_interface/camera_platform_interface.dart';
+import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_capture_action.dart';
+import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_host.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_image_page.dart';
+import 'package:fa_flutter_ui_kit/src/ui_common/config/ui_common_texts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Models camera_android_camerax: `dispose(cameraId)` releases the last
 /// preview the plugin created, whichever controller it belonged to, and throws
 /// when that preview's surface is already released.
 class _FakeCameraPlatform extends CameraPlatform {
-  _FakeCameraPlatform({required this.failingCreate, this.initializeError});
+  _FakeCameraPlatform({
+    required this.failingCreate,
+    this.initializeError,
+    this.picturePath,
+  });
 
   /// This create call fails before the plugin makes a preview, as a denied
   /// camera permission does.
@@ -18,6 +27,9 @@ class _FakeCameraPlatform extends CameraPlatform {
 
   /// Thrown by every initializeCamera call.
   final Object? initializeError;
+
+  /// Where takePicture says it saved the photo.
+  final String? picturePath;
   int createCalls = 0;
   bool _hasPreview = false;
   bool _surfaceReleased = false;
@@ -81,6 +93,9 @@ class _FakeCameraPlatform extends CameraPlatform {
   Widget buildPreview(int cameraId) => const SizedBox();
 
   @override
+  Future<XFile> takePicture(int cameraId) async => XFile(picturePath!);
+
+  @override
   Future<void> dispose(int cameraId) async {
     if (!_hasPreview) {
       return;
@@ -97,10 +112,54 @@ class _FakeCameraPlatform extends CameraPlatform {
   }
 }
 
+/// Behaves like flutter_image_compress_common 1.1.1: throws when the source
+/// file is missing, otherwise writes the target.
+class _Compress extends Fake implements FlutterImageCompressPlatform {
+  @override
+  Future<XFile?> compressAndGetFile(
+    String path,
+    String targetPath, {
+    int minWidth = 1920,
+    int minHeight = 1080,
+    int inSampleSize = 1,
+    int quality = 95,
+    int rotate = 0,
+    bool autoCorrectionAngle = true,
+    CompressFormat format = CompressFormat.jpeg,
+    bool keepExif = false,
+    int numberOfRetries = 5,
+  }) async {
+    if (!File(path).existsSync()) {
+      throw CompressError('Image file does not exist in $path.');
+    }
+    File(path).copySync(targetPath);
+    return XFile(targetPath);
+  }
+}
+
+/// Stamps a geo image the way GT does: by reading the photo first.
+class _Host implements CameraHost {
+  @override
+  Color get primaryColor => Colors.blue;
+
+  @override
+  LinearGradient? get primaryGradient => null;
+
+  @override
+  Future<File> stampGeoImage(File image, String? text) async {
+    await image.readAsBytes();
+    return image;
+  }
+}
+
 /// init() attaches a stock image instead on desktop hosts, where tests run, so
 /// it does nothing here and each test drives the camera steps itself.
 class _TestCameraImagePage extends CameraImagePage {
-  const _TestCameraImagePage({super.key});
+  const _TestCameraImagePage({
+    super.key,
+    super.captureAction,
+    super.isGeoImage,
+  });
 
   @override
   CameraImagePageState createState() => _TestCameraImagePageState();
@@ -178,5 +237,163 @@ void main() {
 
     // the page's error state, from the failed controller future
     expect(find.text('RETRY'), findsOneWidget);
+  });
+
+  group('taking a photo', () {
+    const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late Directory dir;
+    late FlutterImageCompressPlatform realCompress;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('camera_image_page_test');
+      cameraHost = _Host();
+      messenger.setMockMethodCallHandler(pathProvider, (_) async => dir.path);
+      realCompress = FlutterImageCompressPlatform.instance;
+      FlutterImageCompressPlatform.instance = _Compress();
+    });
+
+    tearDown(() {
+      messenger.setMockMethodCallHandler(pathProvider, null);
+      FlutterImageCompressPlatform.instance = realCompress;
+      dir.deleteSync(recursive: true);
+    });
+
+    /// Opens the camera over a 'caller' page with its preview running.
+    /// Whatever the camera pops with lands in the returned list.
+    Future<List<File?>> openCamera(
+      WidgetTester tester, {
+      required String picturePath,
+      CameraCaptureAction? captureAction,
+      bool isGeoImage = false,
+    }) async {
+      CameraPlatform.instance =
+          _FakeCameraPlatform(failingCreate: 0, picturePath: picturePath);
+      final key = GlobalKey<CameraImagePageState>();
+      final popped = <File?>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => popped.add(
+                await Navigator.of(context).push<File?>(
+                  MaterialPageRoute<File?>(
+                    builder: (_) => _TestCameraImagePage(
+                      key: key,
+                      captureAction: captureAction,
+                      isGeoImage: isGeoImage,
+                    ),
+                  ),
+                ),
+              ),
+              child: const Text('caller'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('caller'));
+      // The page spins until its controller starts, so it never settles.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final state = key.currentState!;
+      await state.initCameras();
+      await state.initCamera();
+      await state.initController();
+      await tester.pumpAndSettle();
+      return popped;
+    }
+
+    /// Pumps until the capture ends: the camera pops, or it shows its retake
+    /// message. Processing a saved photo reads it with real file I/O, which
+    /// only completes while the test yields to the real event loop.
+    Future<void> finishCapture(WidgetTester tester, List<File?> popped) async {
+      for (var i = 0; i < 200; i++) {
+        if (popped.isNotEmpty || find.byType(SnackBar).evaluate().isNotEmpty) {
+          await tester.pumpAndSettle();
+          return;
+        }
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      fail('the capture neither popped nor showed the retake message');
+    }
+
+    final shutter = find.byType(FloatingActionButton);
+
+    testWidgets(
+        'shutter: photo file gone before the camera returns it → '
+        'the camera stays open', (tester) async {
+      final popped =
+          await openCamera(tester, picturePath: '${dir.path}/CAP1.jpg');
+
+      await tester.tap(shutter);
+      await finishCapture(tester, popped);
+
+      // no dead path handed back to the caller
+      expect(popped, isEmpty);
+      expect(find.byType(_TestCameraImagePage), findsOneWidget);
+    });
+
+    testWidgets(
+        'shutter: photo file gone before the camera returns it → '
+        'asks the user to take it again', (tester) async {
+      final popped =
+          await openCamera(tester, picturePath: '${dir.path}/CAP1.jpg');
+
+      await tester.tap(shutter);
+      await finishCapture(tester, popped);
+
+      expect(find.text(UiCommonTexts().kPhotoNotSaved), findsOneWidget);
+    });
+
+    testWidgets('shutter: photo file saved → returns a photo that exists',
+        (tester) async {
+      final photo = File('${dir.path}/CAP1.jpg')..writeAsBytesSync([1, 2, 3]);
+      final popped = await openCamera(tester, picturePath: photo.path);
+
+      await tester.tap(shutter);
+      await finishCapture(tester, popped);
+
+      expect(popped.single!.existsSync(), isTrue);
+    });
+
+    testWidgets(
+        'capture action: photo file gone before the camera returns it → '
+        'the camera stays open', (tester) async {
+      final popped = await openCamera(
+        tester,
+        picturePath: '${dir.path}/CAP1.jpg',
+        captureAction: CameraCaptureAction(
+          label: 'Scan',
+          icon: Icons.document_scanner,
+          capture: (_) async => '${dir.path}/scan.jpg',
+        ),
+      );
+
+      await tester.tap(find.text('Scan'));
+      await finishCapture(tester, popped);
+
+      expect(popped, isEmpty);
+      expect(find.byType(_TestCameraImagePage), findsOneWidget);
+    });
+
+    testWidgets(
+        'shutter on a geo-image camera: photo file gone before the camera '
+        'returns it → the camera stays open', (tester) async {
+      final popped = await openCamera(
+        tester,
+        picturePath: '${dir.path}/CAP1.jpg',
+        isGeoImage: true,
+      );
+
+      await tester.tap(shutter);
+      await finishCapture(tester, popped);
+
+      expect(popped, isEmpty);
+      expect(find.byType(_TestCameraImagePage), findsOneWidget);
+    });
   });
 }
