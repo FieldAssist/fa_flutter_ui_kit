@@ -1,6 +1,6 @@
-import 'package:cool_flare/flare_actor.dart';
-import 'package:fa_flutter_ui_kit/src/constants/flares.dart';
+import 'package:fa_flutter_core/fa_flutter_core.dart';
 import 'package:fa_flutter_ui_kit/src/constants/images.dart';
+import 'package:fa_flutter_ui_kit/src/constants/svgs.dart';
 import 'package:flutter/material.dart';
 
 import 'progress_dialog.dart';
@@ -35,11 +35,9 @@ class FAProgressDialog {
   static Future<void> doneAndHide({String message = 'Success'}) async {
     update(
       message: message,
-      progressWidget: FlareActor(
-        Flares.SUCCESS_CHECK,
-        alignment: Alignment.center,
-        fit: BoxFit.contain,
-        animation: 'success',
+      progressWidget: SvgPicture.asset(
+        Svgs.checkSvg,
+        package: 'fa_flutter_ui_kit',
       ),
     );
     await Future.delayed(const Duration(milliseconds: 1500));
