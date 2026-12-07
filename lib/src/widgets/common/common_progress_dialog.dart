@@ -1,5 +1,6 @@
-import 'package:cool_flare/flare_actor.dart';
+import 'package:fa_flutter_core/fa_flutter_core.dart';
 import 'package:fa_flutter_ui_kit/fa_flutter_ui_kit.dart';
+import 'package:fa_flutter_ui_kit/src/constants/svgs.dart';
 import 'package:fa_flutter_ui_kit/src/widgets/common/progress_dialog/progress_dialog.dart';
 import 'package:flutter/material.dart';
 
@@ -44,11 +45,9 @@ class CommonProgressDialog {
     if (!_isDialogValid()) return;
     update(
       message: message,
-      progressWidget: FlareActor(
-        Flares.SUCCESS_CHECK,
-        alignment: Alignment.center,
-        fit: BoxFit.contain,
-        animation: 'success',
+      progressWidget: SvgPicture.asset(
+        Svgs.checkSvg,
+        package: 'fa_flutter_ui_kit',
       ),
     );
 
