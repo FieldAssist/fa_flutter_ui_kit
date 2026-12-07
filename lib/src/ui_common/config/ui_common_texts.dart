@@ -43,6 +43,9 @@ class UiCommonTexts {
   String get kNoInternetConnectionBanner =>
       _tr("kNoInternetConnectionBanner") ?? "No Internet Connection";
 
+  String get kPhotoNotSaved =>
+      _tr("kPhotoNotSaved") ?? "Couldn't save the photo. Please take it again.";
+
   String get kPreview => _tr("kPreview") ?? "Preview";
 
   String get kQualityCheck => _tr("kQualityCheck") ?? "Quality check";

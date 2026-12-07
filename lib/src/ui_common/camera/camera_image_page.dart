@@ -472,6 +472,10 @@ class CameraImagePageState extends State<CameraImagePage> {
             final _xFile = await _controller!.takePicture();
             final _annotatedImg = await _onTakePicture(_xFile, context);
             await CommonProgressDialog.hide();
+            if (_photoMissing(_annotatedImg)) {
+              _capturing = false;
+              return;
+            }
             if (_annotatedImg == null) {
               Navigator.pop(context);
             }
@@ -518,6 +522,11 @@ class CameraImagePageState extends State<CameraImagePage> {
       if (!mounted) {
         return;
       }
+      if (_photoMissing(processedFile)) {
+        // Take the lens back from the other flow for the retake.
+        await initController();
+        return;
+      }
       Navigator.pop(context, processedFile);
     } catch (e, s) {
       await CommonProgressDialog.hide();
@@ -558,7 +567,7 @@ class CameraImagePageState extends State<CameraImagePage> {
       final processedFile = await _onTakePicture(XFile(paths!.first), context);
       await CommonProgressDialog.hide();
 
-      if (!mounted) {
+      if (!mounted || _photoMissing(processedFile)) {
         return;
       }
       Navigator.pop(context, processedFile);
@@ -566,6 +575,24 @@ class CameraImagePageState extends State<CameraImagePage> {
       await CommonProgressDialog.hide();
       faUiCommonLogger.e(e, s);
     }
+  }
+
+  /// True when [photo] is no longer on disk, after asking the user to take it
+  /// again. The camera's file has been seen already gone (Android) before
+  /// this page was done with it. [_onTakePicture] passes a missing file
+  /// through, and returning it would hand the caller a path it can't read.
+  bool _photoMissing(File? photo) {
+    if (photo == null || photo.existsSync()) {
+      return false;
+    }
+    // A warning: the page recovers by asking for a retake.
+    faUiCommonLogger.w('Captured photo is missing: ${photo.path}');
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(UiCommonTexts().kPhotoNotSaved)),
+      );
+    }
+    return true;
   }
 
   Future<File?> _onTakePicture(
@@ -577,6 +604,12 @@ class CameraImagePageState extends State<CameraImagePage> {
     }
 
     var imageFile = File(xFile.path);
+    // Nothing to process, and the steps below would only fail on it (a geo
+    // stamp's failure even makes the shutter pop twice). The pop sites'
+    // [_photoMissing] turns it into a retake.
+    if (!imageFile.existsSync()) {
+      return imageFile;
+    }
 
     try {
       // STEP 1: Scale image if it exceeds 8MP to prevent memory issues
