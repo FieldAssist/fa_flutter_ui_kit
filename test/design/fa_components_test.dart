@@ -613,6 +613,22 @@ void main() {
       expect(find.text('You have unsaved entries.'), findsOneWidget);
     });
 
+    testWidgets('title, message and action are separate accessibility nodes',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await _openDialog(tester);
+
+      expect(
+        [
+          tester.getSemantics(find.text('Resume Inward?')).label,
+          tester.getSemantics(find.text('You have unsaved entries.')).label,
+          tester.getSemantics(find.text('Resume')).label,
+        ],
+        ['Resume Inward?', 'You have unsaved entries.', 'Resume'],
+      );
+      handle.dispose();
+    });
+
     testWidgets('completes with primary when the primary action is tapped',
         (tester) async {
       final dialog = await _openDialog(tester);
