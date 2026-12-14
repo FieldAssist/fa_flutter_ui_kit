@@ -88,53 +88,58 @@ class FaDialog extends StatelessWidget {
             FaSpace.x16,
             FaSpace.x16,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox.square(
-                dimension: _badgeSize,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: badge.tint,
-                    shape: BoxShape.circle,
+          // Title, message and each action stay separate accessibility
+          // nodes; without this the Dialog's own node absorbs all of them.
+          child: Semantics(
+            explicitChildNodes: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox.square(
+                  dimension: _badgeSize,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: badge.tint,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(child: FaSvgIcon(icon, color: badge.ink)),
                   ),
-                  child: Center(child: FaSvgIcon(icon, color: badge.ink)),
                 ),
-              ),
-              const SizedBox(height: FaSpace.x22),
-              Text(
-                title,
-                style: text.s24.w600.copyWith(color: colors.textPrimary),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: FaSpace.x22),
-              Text(
-                message,
-                style: text.body.copyWith(color: colors.textPrimary),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: FaSpace.x22),
-              SizedBox(
-                width: double.infinity,
-                child: FaButton(
-                  label: primaryLabel,
-                  onTap: () =>
-                      Navigator.of(context).pop(FaDialogAction.primary),
+                const SizedBox(height: FaSpace.x22),
+                Text(
+                  title,
+                  style: text.s24.w600.copyWith(color: colors.textPrimary),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-              if (secondary != null) ...[
-                const SizedBox(height: FaSpace.x12),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.of(context).pop(FaDialogAction.secondary),
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.textSecondary,
-                    textStyle: text.s13.w400,
+                const SizedBox(height: FaSpace.x22),
+                Text(
+                  message,
+                  style: text.body.copyWith(color: colors.textPrimary),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: FaSpace.x22),
+                SizedBox(
+                  width: double.infinity,
+                  child: FaButton(
+                    label: primaryLabel,
+                    onTap: () =>
+                        Navigator.of(context).pop(FaDialogAction.primary),
                   ),
-                  child: Text(secondary),
                 ),
+                if (secondary != null) ...[
+                  const SizedBox(height: FaSpace.x12),
+                  TextButton(
+                    onPressed: () =>
+                        Navigator.of(context).pop(FaDialogAction.secondary),
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.textSecondary,
+                      textStyle: text.s13.w400,
+                    ),
+                    child: Text(secondary),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
