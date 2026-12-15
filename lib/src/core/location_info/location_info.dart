@@ -166,7 +166,8 @@ class LocationInfoImpl implements LocationInfo {
     }
   }
 
-  void _startLocationFetchStream() {
+  @visibleForTesting
+  void startLocationFetchStream() {
     positionStream ??= Geolocator.getPositionStream(
       locationSettings: getLocationSetting(),
     ).bufferTime(const Duration(seconds: 2)).transform<Position>(
@@ -176,12 +177,18 @@ class LocationInfoImpl implements LocationInfo {
         }
       }),
     ).shareValue();
-    locationStreamSubs ??= positionStream?.listen((position) async {
-      if (position != null) {
-        final locationData = await _parseLocation(position);
-        _setLocation(locationData);
-      }
-    });
+    locationStreamSubs ??= positionStream?.listen(
+      (position) async {
+        if (position != null) {
+          final locationData = await _parseLocation(position);
+          _setLocation(locationData);
+        }
+      },
+      // Location switched off or permission withdrawn. The check timer shows
+      // the location-off page for it; unhandled, it is only an uncaught error.
+      onError: (Object e, StackTrace s) =>
+          logger.w('Location: position stream error: $e\n$s'),
+    );
   }
 
   void stopLocationFetchStream() {
@@ -247,7 +254,7 @@ class LocationInfoImpl implements LocationInfo {
     _setLocation(locationData);
     startLocationServiceCheckTimer();
     if (isMobile) {
-      _startLocationFetchStream();
+      startLocationFetchStream();
     } else {
       logger.i('Location: Not stating location stream');
     }
