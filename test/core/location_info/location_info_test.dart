@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fa_flutter_core/fa_flutter_core.dart';
 import 'package:fa_flutter_ui_kit/fa_flutter_ui_kit.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +41,26 @@ void main() {
       locationInfo.isLocationEnabled(),
       throwsA(isA<PlatformException>()),
     );
+  });
+
+  test(
+      'position stream: location service switched off '
+      '→ error is handled, not left uncaught', () async {
+    final positions = StreamController<Position>();
+    GeolocatorPlatform.instance = FakeGeolocatorPlatform(
+      () async => false,
+      positionStream: positions.stream,
+    );
+    addTearDown(locationInfo.stopLocationFetchStream);
+    final uncaught = <Object>[];
+
+    await runZonedGuarded(() async {
+      locationInfo.startLocationFetchStream();
+      positions.addError(const LocationServiceDisabledException());
+      await pumpEventQueue();
+    }, (e, _) => uncaught.add(e));
+
+    expect(uncaught, isEmpty);
   });
 
   testWidgets(
