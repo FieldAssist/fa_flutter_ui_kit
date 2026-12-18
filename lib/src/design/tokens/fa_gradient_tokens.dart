@@ -11,6 +11,7 @@ class FaGradients extends ThemeExtension<FaGradients> {
   const FaGradients({
     required this.headerBackdrop,
     required this.primaryAction,
+    this.companyAction,
   });
 
   /// [primaryAction] is the company's own call-to-action sweep, from its
@@ -32,6 +33,7 @@ class FaGradients extends ThemeExtension<FaGradients> {
             end: Alignment.bottomRight,
             colors: [ramp.s600, _ctaMid, _ctaAccent],
           ),
+      companyAction: primaryAction,
     );
   }
 
@@ -47,14 +49,20 @@ class FaGradients extends ThemeExtension<FaGradients> {
   /// Primary call-to-action fill.
   final LinearGradient primaryAction;
 
+  /// The company's own call-to-action gradient, or null when the company has
+  /// none (then [primaryAction] is the MT 2.0 stand-in).
+  final LinearGradient? companyAction;
+
   @override
   FaGradients copyWith({
     LinearGradient? headerBackdrop,
     LinearGradient? primaryAction,
+    LinearGradient? companyAction,
   }) =>
       FaGradients(
         headerBackdrop: headerBackdrop ?? this.headerBackdrop,
         primaryAction: primaryAction ?? this.primaryAction,
+        companyAction: companyAction ?? this.companyAction,
       );
 
   @override
@@ -67,6 +75,8 @@ class FaGradients extends ThemeExtension<FaGradients> {
           LinearGradient.lerp(headerBackdrop, other.headerBackdrop, t)!,
       primaryAction:
           LinearGradient.lerp(primaryAction, other.primaryAction, t)!,
+      companyAction:
+          LinearGradient.lerp(companyAction, other.companyAction, t),
     );
   }
 }
