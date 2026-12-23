@@ -137,6 +137,53 @@ void main() {
       expect(padding, const EdgeInsets.symmetric(horizontal: 10, vertical: 4));
     });
 
+    Future<double> pillHeightIn(WidgetTester tester, double width) async {
+      await tester.pumpWidget(
+        kitHost(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const Align(
+                alignment: Alignment.topLeft,
+                child: FaPill(
+                  label: 'Completed on 16 Dec 2026',
+                  size: FaPillSize.md,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(FaPill)).height;
+    }
+
+    testWidgets('label wider than its slot → wraps and the pill grows taller',
+        (tester) async {
+      final oneLine = await pillHeightIn(tester, 400);
+
+      final wrapped = await pillHeightIn(tester, 100);
+
+      // no overflow, and the extra line adds height
+      expect(tester.takeException(), isNull);
+      expect(wrapped, greaterThan(oneLine));
+    });
+
+    testWidgets('inside a Row (unbounded width) → lays out on one line',
+        (tester) async {
+      await tester.pumpWidget(
+        kitHost(
+          const Row(
+            children: [
+              FaPill(label: 'Verified', leading: Icon(Icons.verified)),
+            ],
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('outlined: draws a border in the tone', (tester) async {
       await tester.pumpWidget(
         kitHost(

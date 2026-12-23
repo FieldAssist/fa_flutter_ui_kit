@@ -55,24 +55,29 @@ class FaPill extends StatelessWidget {
               vertical: FaSpace.x4,
             ),
         },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (leading != null) ...[
-              IconTheme.merge(data: iconTheme, child: leading!),
-              const SizedBox(width: FaSpace.x4),
+        // One paragraph, not a Row: a label wider than the pill's slot wraps
+        // and the pill grows taller, where a Row's label would overflow. It
+        // still sizes to its text when its width is unbounded (inside a Row).
+        child: Text.rich(
+          TextSpan(
+            children: [
+              if (leading != null) ...[
+                _glyph(IconTheme.merge(data: iconTheme, child: leading!)),
+                _glyph(const SizedBox(width: FaSpace.x4)),
+              ],
+              TextSpan(text: label),
+              if (trailing != null) ...[
+                _glyph(const SizedBox(width: FaSpace.x4)),
+                _glyph(IconTheme.merge(data: iconTheme, child: trailing!)),
+              ],
             ],
-            Text(
-              label,
-              style: labelStyle.copyWith(color: ramp.ink),
-            ),
-            if (trailing != null) ...[
-              const SizedBox(width: FaSpace.x4),
-              IconTheme.merge(data: iconTheme, child: trailing!),
-            ],
-          ],
+          ),
+          style: labelStyle.copyWith(color: ramp.ink),
         ),
       ),
     );
   }
+
+  static WidgetSpan _glyph(Widget child) =>
+      WidgetSpan(alignment: PlaceholderAlignment.middle, child: child);
 }
