@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fa_flutter_ui_kit/design.dart' show FaErrorStrings;
 import 'package:fa_flutter_ui_kit/fa_flutter_ui_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,8 +32,8 @@ void main() {
     // Check if error widget is shown
     expect(find.byType(StreamErrorWidget), findsOneWidget);
     expect(find.text('Something went wrong'), findsOneWidget);
-    // Ensure Retry button is NOT shown or at least not the one from StreamErrorWidget logic that requires a callback
-    // The exact UI for "no retry" depends on the implementation, but we know it shouldn't crash.
+    // No retry callback → no Try again (error screens v2, spec §5.2).
+    expect(find.text(const FaErrorStrings().tryAgain), findsNothing);
   });
 
   testWidgets(
@@ -62,10 +63,9 @@ void main() {
     expect(find.byType(StreamErrorWidget), findsOneWidget);
     expect(find.text('Something went wrong'), findsOneWidget);
 
-    // Find and tap the Retry button.
-    // Note: The text might be 'RETRY' or similar based on the widgets.
-    // Based on previous reads: OutlinedIconButton with "RETRY" text.
-    final retryButton = find.text('RETRY');
+    // Find and tap the Retry button: "Try again" on the page-did-not-open
+    // screen that StreamErrorWidget now shows for a String error.
+    final retryButton = find.text(const FaErrorStrings().tryAgain);
     expect(retryButton, findsOneWidget);
 
     await tester.tap(retryButton);
