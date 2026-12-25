@@ -90,8 +90,9 @@ class _Row extends StatelessWidget {
                   : Text('$number',
                       style: look.bodyStrong.copyWith(
                           fontSize: 12,
-                          color:
-                              isCurrent ? Colors.white : look.textSecondary)),
+                          color: isCurrent
+                              ? look.onWarningBand
+                              : look.textSecondary)),
             ),
           ),
         ),

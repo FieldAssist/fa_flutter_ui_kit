@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../blocks/fa_page_loading_visual.dart';
 import '../fa_error_host.dart';
 import '../fa_error_look.dart';
 import '../fa_error_state.dart';
@@ -58,6 +59,7 @@ class _FaNoAccessScreenState extends State<FaNoAccessScreen> {
       tone: FaErrorTone.brand,
       title: s.noAccessTitle,
       reason: reason,
+      visual: const FaPageLoadingVisual(icon: Icons.lock_outline_rounded),
       primary: (ModalRoute.canPopOf(context) ?? false)
           ? FaErrorAction(
               s.goBack, widget.onBack ?? () => Navigator.maybePop(context))

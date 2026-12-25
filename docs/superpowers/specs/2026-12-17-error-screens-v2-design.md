@@ -180,8 +180,11 @@ Kit consumers and compatibility
   else `colorScheme.primary`). Used for header tint, icons, links, step
   numbers, outlined-button border and text, and the account avatar.
 - Header band tone: `brand` (a light tint of the primary, as in 00–04) when
-  the fault is on our side; `warning` (amber, as in 05–07) when the rep must
-  change something on the phone. Location (08) is `warning`.
+  the fault is on our side; `warning` (solid primary, 05–07) when the rep must
+  change something on the phone. Location (08) is `warning`. The references
+  show amber; the primary, falling back to the app's default blue, replaced
+  it (user, 2026-12-25). Text and status bar icons on it are white, or dark
+  when the primary is too light for white.
 - Filled button: exactly what GT's other CTAs paint, i.e. `appThemeGradient`
   when it is non-null, solid primary when it is null (§3). Needs the kit to
   know whether a gradient came from the host (e.g. a nullable
@@ -189,9 +192,9 @@ Kit consumers and compatibility
   without changing what MT surfaces paint. Label and icon on it are white,
   as on GT's CTAs.
 - Status colours are fixed across companies because they carry meaning:
-  success green (saved-work notices, OK nodes), warning amber (caution
-  notices, warning header), danger red (failed nodes). From the kit's status
-  tokens.
+  success green (saved-work notices, OK nodes), danger red (failed nodes).
+  From the kit's status tokens. Caution notices use the primary, like the
+  warning header.
 - Font: none set by the error screens; text inherits the host theme
   (Poppins in GT). Sizes and weights follow the kit's type grid.
 - Surfaces: page background `scaffoldBackgroundColor`; cards white with the
@@ -234,7 +237,7 @@ Action rules
 
 ### 5.3 Building blocks (kit, theme-driven, no assets)
 
-- Notice card: success (tick) and warning (amber, optional leading icon such
+- Notice card: success (tick) and warning (primary, optional leading icon such
   as the "do not uninstall" icon).
 - Connection chain: three nodes (Your phone, Internet, FieldAssist), each
   OK / failed / waiting, joined by solid or dotted links, label + status
@@ -247,7 +250,9 @@ Action rules
   state).
 - Settings demos, drawn in Flutter: a toggle row with a tapping hand (07),
   quick-settings tiles with a tapping hand (06).
-- Page-loading visual for 01 (skeleton rows with a refresh badge).
+- Page-loading visual for 01 (skeleton rows with a refresh badge), and for 03
+  with a lock badge. Stuck-phone visual for 00 (user approved both,
+  2026-12-25).
 - Account card (avatar initial, name, ID; 03b). (No message-draft bubble: 03
   dropped it.)
 - Retry countdown line ("Trying again in 17 seconds").
@@ -261,10 +266,10 @@ Action rules
 
 | Ref | Shown for | Tone | Visual and notices | Actions | Automatic |
 |---|---|---|---|---|---|
-| 00 App did not open | Start-up / splash failure (`AppErrorPage` on splash; start-up `runApp`) | brand | Warning notice "Do not uninstall: N entries are still on this phone" (shown while anything is waiting, §5.4 "Unsent work"); hint line | Load again; Get help | – |
+| 00 App did not open | Start-up / splash failure (`AppErrorPage` on splash; start-up `runApp`) | brand | Stuck-phone visual; warning notice "Do not uninstall: N entries are still on this phone" (shown while anything is waiting, §5.4 "Unsent work"); hint line | Load again; Get help | – |
 | 01 Page did not open | Unknown errors and `ClientError` in DataStreamBuilder / StreamErrorWidget | brand | Page-loading visual; success notice "Your saved entries are safe" | Try again; Go back (when it can pop); Get help | – |
 | 02 Get help | Sheet opened from any "Get help" | – | §5.3 | Call support, WhatsApp support, Call my manager | Creates the report and code when opened |
-| 03 No access | `UnauthorizedError` (403) | brand | Title "You don't have access to this page"; reason from the 403 body when readable (§5.4 "Picking the screen"), else generic. No drafted message: 403 has several causes on GT's APIs (user, 2026-12-17) | Go back; Get help | – |
+| 03 No access | `UnauthorizedError` (403) | brand | Locked-page visual; title "You don't have access to this page"; reason from the 403 body when readable (§5.4 "Picking the screen"), else generic. No drafted message: 403 has several causes on GT's APIs (user, 2026-12-17) | Go back; Get help | – |
 | 03b Login ended | GT `UnauthorizedPage` (401) | brand | Account card; success notice "N entries are saved. They go after you log in."; warning "Do not log in as someone else on this phone. Your unsent entries will be deleted." | Log in as <name>; Get help | – |
 | 04 System down | `ServerError` (5xx) | brand | Chain: phone OK, internet OK, FieldAssist failed; retry countdown; success notice "You can still take orders. They save on this phone." | Keep taking orders (go back); Try now; Get help | Retries on a backoff (§7.6) |
 | 05 No internet | `NoInternetError`, `UnstableInternetError`, iOS always, Android when mobile data is on or on Wi-Fi | warning | Chain: phone OK, internet not found, FieldAssist waiting; "This page opens by itself when internet is back"; success notice | Keep taking orders; Open internet settings; Try again | Retries when connectivity returns |
@@ -305,6 +310,7 @@ Picking the screen
   under "Details for support team". Today these messages are shown in full,
   so nothing visible is lost and a dump cannot flood the screen.
 - Exception objects show the fixed copy; their text goes only into Details.
+- A body that is only an HTTP status phrase ("Forbidden") counts as no message.
 
 Offline and order wording
 - "Keep taking orders", "You can still take orders…" and the saved-work

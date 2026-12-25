@@ -53,21 +53,26 @@ class FaNoInternetScreen extends StatefulWidget {
 }
 
 class _FaNoInternetScreenState extends State<FaNoInternetScreen> {
-  /// `onlineAgain` events this soon after a retry are dropped, so a flapping
-  /// connection retries once. `onRetry` is a VoidCallback, so the screen
-  /// can't tell when a retry ends; the window stands in for "in flight".
+  /// `onlineAgain` events this soon after a retry wait for the window to end,
+  /// then retry once together, so a flapping connection doesn't retry again
+  /// and again. Never dropped: the host may not send another. `onRetry` is a
+  /// VoidCallback, so the screen can't tell when a retry ends; the window
+  /// stands in for "in flight".
   static const _quiet = Duration(seconds: 3);
 
   bool _mobileDataOff = false;
   StreamSubscription<void>? _online;
   Timer? _quietTimer;
+  bool _onlineWhileQuiet = false;
+
+  final _shownAt = DateTime.now();
 
   /// One report and one code per screen, so reopening Get help reuses them.
   late final _report = FaErrorReport(
     error: widget.error,
     stackTrace: widget.stackTrace,
     route: ModalRoute.of(context)?.settings.name,
-    time: DateTime.now(),
+    time: _shownAt,
     message: widget.message,
   );
   late final _code = faSupportCode(FaErrorHost.of(context), _report);
@@ -89,7 +94,11 @@ class _FaNoInternetScreenState extends State<FaNoInternetScreen> {
       try {
         _online = host.onlineAgain!.listen(
           (_) {
-            if (_quietTimer?.isActive != true) _retry();
+            if (_quietTimer?.isActive == true) {
+              _onlineWhileQuiet = true;
+            } else {
+              _retry();
+            }
           },
           onError: (Object _) {},
         );
@@ -115,7 +124,10 @@ class _FaNoInternetScreenState extends State<FaNoInternetScreen> {
   /// Tapped or automatic, every retry starts the quiet window.
   void _retry() {
     _quietTimer?.cancel();
-    _quietTimer = Timer(_quiet, () {});
+    _onlineWhileQuiet = false;
+    _quietTimer = Timer(_quiet, () {
+      if (_onlineWhileQuiet) _retry();
+    });
     widget.onRetry?.call();
   }
 

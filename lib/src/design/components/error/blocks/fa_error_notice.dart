@@ -4,7 +4,8 @@ import '../fa_error_look.dart';
 
 enum FaNoticeKind { success, warning }
 
-/// A full-width tinted card: green confirmation or amber caution.
+/// A full-width tinted card: green confirmation or primary-colour
+/// caution.
 class FaErrorNotice extends StatelessWidget {
   const FaErrorNotice({
     super.key,
@@ -23,6 +24,7 @@ class FaErrorNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = FaErrorLook.of(context);
     final success = kind == FaNoticeKind.success;
+    final ink = success ? look.textPrimary : look.onWarningBand;
     final leading = icon ?? (success ? Icons.check_rounded : null);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -38,17 +40,16 @@ class FaErrorNotice extends StatelessWidget {
             children: [
               if (leading != null) ...[
                 Icon(leading,
-                    size: 20,
-                    color: success ? look.successSolid : look.textPrimary),
+                    size: 20, color: success ? look.successSolid : ink),
                 const SizedBox(width: 10),
               ],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (title != null) Text(title!, style: look.bodyStrong),
-                    Text(text,
-                        style: look.body.copyWith(color: look.textPrimary)),
+                    if (title != null)
+                      Text(title!, style: look.bodyStrong.copyWith(color: ink)),
+                    Text(text, style: look.body.copyWith(color: ink)),
                   ],
                 ),
               ),

@@ -157,7 +157,7 @@ void main() {
 
   testWidgets(
       'FaNoInternetScreen: Try again tapped → onRetry, and an onlineAgain '
-      'event right after is dropped', (tester) async {
+      'event right after does not retry at once', (tester) async {
     final online = StreamController<void>.broadcast();
     addTearDown(online.close);
     var retries = 0;

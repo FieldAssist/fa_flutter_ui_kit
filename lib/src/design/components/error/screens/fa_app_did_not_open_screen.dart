@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../blocks/fa_app_stuck_visual.dart';
 import '../blocks/fa_error_notice.dart';
 import '../fa_error_host.dart';
 import '../fa_error_look.dart';
@@ -88,6 +89,7 @@ class _FaAppDidNotOpenScreenState extends State<FaAppDidNotOpenScreen> {
       tone: FaErrorTone.brand,
       title: s.appDidNotOpenTitle,
       reason: reason,
+      visual: const FaAppStuckVisual(),
       notices: [
         if (waiting != null)
           FaErrorNotice(

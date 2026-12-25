@@ -45,6 +45,8 @@ class FaPhoneSettingsScreen extends StatefulWidget {
 }
 
 class _FaPhoneSettingsScreenState extends State<FaPhoneSettingsScreen> {
+  final _shownAt = DateTime.now();
+
   /// Every check seen failing since first build; listed for the screen's
   /// life. One that starts failing later is added, so the rep is never left
   /// with every step ticked while the app stays blocked.
@@ -57,7 +59,7 @@ class _FaPhoneSettingsScreenState extends State<FaPhoneSettingsScreen> {
   late final FaErrorReport _report = FaErrorReport(
     error: null,
     route: ModalRoute.of(context)?.settings.name,
-    time: DateTime.now(),
+    time: _shownAt,
   );
   late final Future<String?> _code =
       faSupportCode(FaErrorHost.of(context), _report);
@@ -120,10 +122,12 @@ class _FaPhoneSettingsScreenState extends State<FaPhoneSettingsScreen> {
     final current = steps.indexWhere((step) => !step.done);
     final step = current < 0 ? null : steps[current];
     final total = '${steps.length}';
+    final left = steps.where((step) => !step.done).length;
     final title = FaErrorStrings.count(
       s.phoneSettingsTitle,
       s.phoneSettingsTitleOne,
-      steps.length,
+      // All ticked shows only until the host lets the app through.
+      left == 0 ? steps.length : left,
     );
     return FaErrorState(
       screenId: 'phone_settings',
@@ -131,7 +135,7 @@ class _FaPhoneSettingsScreenState extends State<FaPhoneSettingsScreen> {
       title: title,
       reason: s.phoneSettingsReason,
       contextSubtitle: s.stepsDone
-          .replaceAll('{done}', '${steps.where((st) => st.done).length}')
+          .replaceAll('{done}', '${steps.length - left}')
           .replaceAll('{total}', total),
       visual: FaStepList(steps: steps, current: current < 0 ? null : current),
       primary: step?.action,

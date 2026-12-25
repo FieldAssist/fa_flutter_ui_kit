@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChrome, SystemUiOverlayStyle;
 
 import 'fa_error_buttons.dart';
 import 'fa_error_host.dart';
@@ -100,6 +101,9 @@ class _FaErrorStateState extends State<FaErrorState> {
   bool _canSpeak = false;
   bool _speaking = false;
 
+  /// Whether this screen turned the status bar icons white.
+  bool _whiteStatusIcons = false;
+
   /// Bumped per speak and stop, so a stale reading's end is ignored.
   int _utterance = 0;
 
@@ -125,6 +129,18 @@ class _FaErrorStateState extends State<FaErrorState> {
   void dispose() {
     if (_speaking) {
       _quiet(_speaker!.stop);
+    }
+    if (_whiteStatusIcons) {
+      // A next page with no style of its own would keep the white icons.
+      SystemChrome.setSystemUIOverlayStyle(
+        const SystemUiOverlayStyle(
+          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: Brightness.dark,
+        ),
+      );
+      // This runs after the frame that showed the next page, so one more
+      // frame lets a page with its own style (a dark app bar) set it again.
+      WidgetsBinding.instance.scheduleFrame();
     }
     super.dispose();
   }
@@ -195,6 +211,23 @@ class _FaErrorStateState extends State<FaErrorState> {
             ),
           )
         : Material(type: MaterialType.transparency, child: frame);
+    _whiteStatusIcons = false;
+    if (fullPage && statusBar > 0) {
+      // The band sits behind the status bar, so its icons must contrast.
+      // Below a host's SafeArea it doesn't, and the host's style stands.
+      final band = FaErrorLook.of(context).headerTint(widget.tone);
+      final brightness = ThemeData.estimateBrightnessForColor(band);
+      _whiteStatusIcons = brightness == Brightness.dark;
+      frame = AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle(
+          statusBarBrightness: brightness,
+          statusBarIconBrightness: brightness == Brightness.dark
+              ? Brightness.light
+              : Brightness.dark,
+        ),
+        child: frame,
+      );
+    }
     return Semantics(
       identifier: FaErrorIds.screen(widget.screenId),
       container: true,
@@ -280,9 +313,9 @@ class _FaErrorStateState extends State<FaErrorState> {
         full ? widget.contextSubtitle ?? host.contextSubtitle : null;
     final listen = _canSpeak && widget.speech.isNotEmpty;
     final reason = widget.reason;
-    // Grey on the amber band is about 3:1, so its text is all textPrimary.
-    final onAmber =
-        widget.tone == FaErrorTone.warning ? look.textPrimary : null;
+    // The warning band is the company's primary, so all its text switches.
+    final onBand =
+        widget.tone == FaErrorTone.warning ? look.onWarningBand : null;
     final statusBar = widget.placement == FaErrorPlacement.fullPage
         ? MediaQuery.paddingOf(context).top
         : 0.0;
@@ -302,18 +335,21 @@ class _FaErrorStateState extends State<FaErrorState> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
                   children: [
-                    if (back) _back(context, look),
+                    if (back) _back(context, onBand ?? look.textPrimary),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (contextTitle != null)
-                            Text(contextTitle, style: look.contextTitle),
+                            Text(
+                              contextTitle,
+                              style: look.contextTitle.copyWith(color: onBand),
+                            ),
                           if (contextSubtitle != null)
                             Text(
                               contextSubtitle,
                               style:
-                                  look.contextSubtitle.copyWith(color: onAmber),
+                                  look.contextSubtitle.copyWith(color: onBand),
                             ),
                         ],
                       ),
@@ -322,12 +358,12 @@ class _FaErrorStateState extends State<FaErrorState> {
                   ],
                 ),
               ),
-            Text(widget.title, style: look.title),
+            Text(widget.title, style: look.title.copyWith(color: onBand)),
             if (reason != null) ...[
               const SizedBox(height: 6),
               Text(
                 reason,
-                style: look.reason.copyWith(color: onAmber),
+                style: look.reason.copyWith(color: onBand),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -338,7 +374,7 @@ class _FaErrorStateState extends State<FaErrorState> {
     );
   }
 
-  Widget _back(BuildContext context, FaErrorLook look) => Semantics(
+  Widget _back(BuildContext context, Color color) => Semantics(
         container: true,
         button: true,
         identifier: FaErrorIds.back,
@@ -356,7 +392,7 @@ class _FaErrorStateState extends State<FaErrorState> {
             child: Icon(
               Icons.arrow_back,
               size: 22,
-              color: look.textPrimary,
+              color: color,
             ),
           ),
         ),

@@ -32,10 +32,23 @@ FaErrorKind faErrorKindOf(Object? error, {bool appStart = false}) {
 
 String? _text(String? s) => (s == null || s.trim().isEmpty) ? null : s;
 
+/// HTTP status phrases some gateways send as the whole message. They tell the
+/// rep nothing, so the screen keeps its own line.
+const _statusPhrases = {
+  'bad request',
+  'unauthorized',
+  'forbidden',
+  'not found',
+  'method not allowed',
+  'conflict',
+  'too many requests',
+};
+
 /// A message the field rep should read, or null. Order: a [String] error,
 /// [legacyMessage], then the `message` / `Message` field of a 4xx body
 /// ([ClientError], [UnauthorizedError]); GT reads both spellings. Empty or
-/// whitespace-only text counts as absent at every step.
+/// whitespace-only text counts as absent at every step, and so does a body
+/// that is only an HTTP status phrase ("Forbidden").
 String? faRepFacingMessage(Object? error, {String? legacyMessage}) {
   final direct = _text(error is String ? error : null) ?? _text(legacyMessage);
   if (direct != null) return direct;
@@ -44,7 +57,11 @@ String? faRepFacingMessage(Object? error, {String? legacyMessage}) {
     if (data is Map) {
       for (final key in const ['message', 'Message']) {
         final v = data[key];
-        if (v is String && _text(v) != null) return v;
+        if (v is String &&
+            _text(v) != null &&
+            !_statusPhrases.contains(v.trim().toLowerCase())) {
+          return v;
+        }
       }
     }
   }

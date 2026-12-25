@@ -35,7 +35,8 @@ class FaErrorLook {
     required this.button,
     required this.link,
     required this.bigCode,
-    this.warningBand = const Color(0xFFFBBF24),
+    required this.warningBand,
+    required this.onWarningBand,
   });
 
   factory FaErrorLook.of(BuildContext context) {
@@ -63,6 +64,11 @@ class FaErrorLook {
       brandTint: FaColorRamp.fromSeed(accent).s50,
       warningTint: warning.tint,
       warningSolid: warning.solid,
+      warningBand: accent,
+      onWarningBand:
+          ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
+              ? colors.onBrand
+              : colors.textPrimary,
       successTint: success.tint,
       successSolid: success.solid,
       dangerSolid: colors.status.of(FaTone.danger).solid,
@@ -92,9 +98,13 @@ class FaErrorLook {
   final Color warningTint;
   final Color warningSolid;
 
-  /// The warning header band and warning notices: `FaColorRamp.amber.s400`,
-  /// the same for every company.
+  /// The warning header band and warning notices: the host's primary colour
+  /// ([accent]).
   final Color warningBand;
+
+  /// Text and icons on [warningBand]: white, or [textPrimary] when the
+  /// company's primary is too light for white.
+  final Color onWarningBand;
   final Color successTint;
   final Color successSolid;
   final Color dangerSolid;

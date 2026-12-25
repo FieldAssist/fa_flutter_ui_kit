@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../fa_error_look.dart';
 
-/// A skeleton page with a spinner-arrow badge: "the page did not load".
+/// A skeleton page with a badge over it. The default spinner arrow says "the
+/// page did not load"; a lock says "the page is closed to you".
 class FaPageLoadingVisual extends StatelessWidget {
-  const FaPageLoadingVisual({super.key});
+  const FaPageLoadingVisual({this.icon = Icons.sync, super.key});
+
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +66,7 @@ class FaPageLoadingVisual extends StatelessWidget {
                   child: SizedBox(
                     width: 56,
                     height: 56,
-                    child: Icon(Icons.sync, size: 28, color: look.accent),
+                    child: Icon(icon, size: 28, color: look.accent),
                   ),
                 ),
               ],

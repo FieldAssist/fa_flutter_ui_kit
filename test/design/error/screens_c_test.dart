@@ -133,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-    expect(find.text('Fix 2 phone settings'), findsOneWidget);
+    expect(find.text('Fix 1 phone setting'), findsOneWidget);
     expect(find.text('1 of 2 done'), findsOneWidget);
     expect(find.text('Off. Make it on.'), findsOneWidget);
     expect(find.text('Open developer options'), findsNothing);
@@ -159,7 +159,7 @@ void main() {
     autoTime.value = false;
     await tester.pumpAndSettle();
 
-    expect(find.text('Fix 2 phone settings'), findsOneWidget);
+    expect(find.text('Fix 1 phone setting'), findsOneWidget);
     expect(find.text('1 of 2 done'), findsOneWidget);
     expect(find.text('Turn on automatic time'), findsOneWidget);
     expect(find.text('Open date & time settings'), findsOneWidget);

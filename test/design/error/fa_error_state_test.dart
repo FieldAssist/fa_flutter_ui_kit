@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fa_flutter_ui_kit/design.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -448,38 +449,112 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-      'FaErrorState: warning tone → amber 400 band, reason in textPrimary',
+  for (final (name, primary, ink) in [
+    ('dark primary', const Color(0xFF072A72), Colors.white),
+    ('light primary', const Color(0xFFFFE082), null),
+  ]) {
+    testWidgets(
+        'FaErrorState: warning tone, $name → primary band, readable text and '
+        'status bar icons', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 24);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: FaTheme.extensions(seed: primary)),
+          home: const FaErrorState(
+            screenId: 'no_internet',
+            tone: FaErrorTone.warning,
+            placement: FaErrorPlacement.fullPage,
+            title: 'No internet here',
+            reason: 'Step outside or go near the road.',
+          ),
+        ),
+      );
+      final look = FaErrorLook.of(tester.element(find.byType(FaErrorState)));
+      final band = tester.widget<Material>(
+        find
+            .ancestor(
+              of: find.text('No internet here'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      Color? textColor(String text) =>
+          tester.widget<Text>(find.text(text)).style?.color;
+      final expected = ink ?? look.textPrimary;
+
+      expect(band.color, primary);
+      expect(textColor('No internet here'), expected);
+      expect(textColor('Step outside or go near the road.'), expected);
+      expect(
+        tester
+            .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+              find.descendant(
+                of: find.byType(FaErrorState),
+                matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+              ),
+            )
+            .value
+            .statusBarIconBrightness,
+        ink == null ? Brightness.dark : Brightness.light,
+      );
+    });
+  }
+
+  testWidgets('FaNoAccessScreen: full page → shows the locked page picture',
       (tester) async {
+    await tester.pumpWidget(gtLikeHost(
+      const FaNoAccessScreen(
+        error: null,
+        placement: FaErrorPlacement.fullPage,
+      ),
+    ));
+
+    expect(
+      find.descendant(
+        of: find.byType(FaPageLoadingVisual),
+        matching: find.byIcon(Icons.lock_outline_rounded),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('FaAppDidNotOpenScreen: full page → shows the stuck phone',
+      (tester) async {
+    await tester.pumpWidget(gtLikeHost(
+      const FaAppDidNotOpenScreen(
+        error: null,
+        placement: FaErrorPlacement.fullPage,
+      ),
+    ));
+
+    expect(find.byType(FaAppStuckVisual), findsOneWidget);
+  });
+
+  testWidgets(
+      'FaErrorState: dark band page closed → next page gets dark status bar '
+      'icons back', (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       gtLikeHost(
         const FaErrorState(
           screenId: 'no_internet',
           tone: FaErrorTone.warning,
+          placement: FaErrorPlacement.fullPage,
           title: 'No internet here',
-          reason: 'Step outside or go near the road.',
         ),
       ),
     );
-    final look = FaErrorLook.of(tester.element(find.byType(FaErrorState)));
-    final band = tester.widget<Material>(
-      find
-          .ancestor(
-            of: find.text('No internet here'),
-            matching: find.byType(Material),
-          )
-          .first,
+    expect(
+      SystemChrome.latestStyle?.statusBarIconBrightness,
+      Brightness.light,
     );
 
-    expect(look.headerTint(FaErrorTone.warning), FaColorRamp.amber.s400);
-    expect(band.color, FaColorRamp.amber.s400);
-    expect(
-      tester
-          .widget<Text>(find.text('Step outside or go near the road.'))
-          .style
-          ?.color,
-      look.textPrimary,
-    );
+    await tester.pumpWidget(gtLikeHost(const SizedBox()));
+    await tester.pump();
+
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
   });
 
   testWidgets(

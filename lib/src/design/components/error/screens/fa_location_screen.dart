@@ -50,12 +50,14 @@ class FaLocationScreen extends StatefulWidget {
 }
 
 class _FaLocationScreenState extends State<FaLocationScreen> {
+  final _shownAt = DateTime.now();
+
   // One report and one code per screen shown, made on the first Get help.
   late final _report = FaErrorReport(
     error: widget.error,
     stackTrace: widget.stackTrace,
     route: ModalRoute.of(context)?.settings.name,
-    time: DateTime.now(),
+    time: _shownAt,
     message: widget.message,
   );
   late final _code = faSupportCode(FaErrorHost.of(context), _report);

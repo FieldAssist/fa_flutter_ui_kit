@@ -24,6 +24,7 @@ export 'src/design/components/card/fa_header_panel.dart';
 export 'src/design/components/dialog/fa_dialog.dart';
 export 'src/design/components/empty/fa_empty_state.dart';
 export 'src/design/components/error/blocks/fa_account_card.dart';
+export 'src/design/components/error/blocks/fa_app_stuck_visual.dart';
 export 'src/design/components/error/blocks/fa_connection_chain.dart';
 export 'src/design/components/error/blocks/fa_error_notice.dart';
 export 'src/design/components/error/blocks/fa_page_loading_visual.dart';

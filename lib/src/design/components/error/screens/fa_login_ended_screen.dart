@@ -23,13 +23,14 @@ class FaLoginEndedScreen extends StatefulWidget {
 }
 
 class _FaLoginEndedScreenState extends State<FaLoginEndedScreen> {
+  final _shownAt = DateTime.now();
   FaUnsentWork _unsent = FaUnsentWork.none;
 
   /// One report and one code per screen, so reopening help reuses the code.
   late final FaErrorReport _report = FaErrorReport(
     error: null,
     route: ModalRoute.of(context)?.settings.name,
-    time: DateTime.now(),
+    time: _shownAt,
   );
   late final Future<String?> _code =
       faSupportCode(FaErrorHost.of(context), _report);
