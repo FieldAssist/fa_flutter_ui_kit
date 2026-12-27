@@ -66,6 +66,7 @@ class FaErrorHostData {
     this.onOpenStore,
     this.speaker,
     this.createSupportCode,
+    this.accountDetails = const [],
   });
 
   final FaErrorStrings strings;
@@ -87,6 +88,10 @@ class FaErrorHostData {
   final VoidCallback? onOpenStore;
   final FaSpeaker? speaker;
   final Future<String?> Function(FaErrorReport report)? createSupportCode;
+
+  /// Label and value pairs shown on the error screen itself, such as company,
+  /// user and app version. Empty shows none.
+  final List<(String, String)> accountDetails;
 
   FaErrorHostData copyWith({
     String? contextTitle,
@@ -115,6 +120,7 @@ class FaErrorHostData {
         onOpenStore: onOpenStore,
         speaker: speaker,
         createSupportCode: createSupportCode,
+        accountDetails: accountDetails,
       );
 }
 

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:fa_flutter_ui_kit/design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,5 +152,27 @@ void main() {
     final host = FaErrorHostData(createSupportCode: (_) async => throw 'x');
     expect(await faSupportCode(host, _report), isNull);
     expect(await faSupportCode(const FaErrorHostData(), _report), isNull);
+  });
+
+  testWidgets('FaHelpSheet: failed request → Details shows its path, no query',
+      (t) async {
+    final report = FaErrorReport(
+      error: DioException(
+        requestOptions: RequestOptions(
+          baseUrl: 'https://api.example.com/',
+          path: 'check/login?user=a&password=secret',
+        ),
+      ),
+      time: DateTime(2026, 1, 2),
+    );
+    await _open(
+        t,
+        gtLikeHost(FaErrorHost(
+            data: _data, child: _trigger(Future.value(null), report: report))));
+    await t.tap(find.text(const FaErrorStrings().detailsForSupport));
+    await t.pumpAndSettle();
+
+    expect(find.textContaining('/check/login'), findsOneWidget);
+    expect(find.textContaining('secret'), findsNothing);
   });
 }

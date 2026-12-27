@@ -631,4 +631,41 @@ void main() {
         const Size(48, 48));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
+
+  for (final (details, matcher) in [
+    (const [('Company', 'Acme (12)'), ('Version', '7.4.0')], findsOneWidget),
+    (const <(String, String)>[], findsNothing),
+  ]) {
+    testWidgets(
+        'account details: host gives ${details.length} → card shown accordingly',
+        (tester) async {
+      await tester.pumpWidget(gtLikeHost(FaErrorHost(
+        data: () => FaErrorHostData(accountDetails: details),
+        child: _frame(),
+      )));
+
+      expect(_byId(FaErrorIds.accountDetails), matcher);
+      for (final (label, value) in details) {
+        expect(find.text(label), findsOneWidget);
+        expect(find.text(value), findsOneWidget);
+      }
+    });
+  }
+
+  testWidgets('account details: host data changes on rebuild → first kept',
+      (tester) async {
+    var reads = 0;
+    Widget page() => gtLikeHost(FaErrorHost(
+          data: () => FaErrorHostData(accountDetails: [('Time', '${++reads}')]),
+          child: _frame(),
+        ));
+    await tester.pumpWidget(page());
+    final shown = reads;
+
+    await tester.pumpWidget(page());
+
+    // the time the error appeared, not the time of the last rebuild
+    expect(find.text('1'), findsOneWidget);
+    expect(reads, greaterThan(shown));
+  });
 }

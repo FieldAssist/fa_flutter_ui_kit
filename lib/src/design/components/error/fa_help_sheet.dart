@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show DioException;
 import 'package:flutter/material.dart';
 
 import '../sheet/fa_bottom_sheet.dart';
@@ -55,6 +56,14 @@ class _HelpSheet extends StatelessWidget {
     }
   }
 
+  /// The request that failed, so support can tell which one. Path only: a
+  /// query can carry a password.
+  static String? _requestPath(Object? error) {
+    if (error is! DioException) return null;
+    final path = error.requestOptions.uri.path;
+    return path.isEmpty ? null : path;
+  }
+
   @override
   Widget build(BuildContext context) {
     final look = FaErrorLook.of(context);
@@ -76,8 +85,10 @@ class _HelpSheet extends StatelessWidget {
     final error = report.error;
     final errorLine = error == null ? null : _describe(error);
     final message = report.message;
+    final requestPath = _requestPath(error);
     final details = [
       if (errorLine != null) errorLine,
+      if (requestPath != null) requestPath,
       if (message != null && message != errorLine) message,
       if (host.userName != null) host.userName!,
       if (host.userId != null) host.userId!,

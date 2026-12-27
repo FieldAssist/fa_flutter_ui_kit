@@ -8,7 +8,8 @@ abstract final class FaErrorIds {
       callSupport = 'fa_error__call_support',
       whatsAppSupport = 'fa_error__whatsapp_support',
       callManager = 'fa_error__call_manager',
-      details = 'fa_error__details';
+      details = 'fa_error__details',
+      accountDetails = 'fa_error__account_details';
 
   /// The id of a whole screen. Use one of these names: `app_did_not_open`,
   /// `page_did_not_open`, `no_access`, `login_ended`, `system_down`,

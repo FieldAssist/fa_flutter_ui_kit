@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemChrome, SystemUiOverlayStyle;
 
+import 'blocks/fa_error_details_card.dart';
 import 'fa_error_buttons.dart';
 import 'fa_error_host.dart';
 import 'fa_error_ids.dart';
@@ -98,6 +99,9 @@ class _FaErrorStateState extends State<FaErrorState> {
 
   FaSpeaker? _speaker;
   late String _lang;
+
+  /// Read once: they may carry the time the error appeared.
+  late final List<(String, String)> _accountDetails;
   bool _canSpeak = false;
   bool _speaking = false;
 
@@ -113,6 +117,7 @@ class _FaErrorStateState extends State<FaErrorState> {
     final host = FaErrorHost.of(context);
     final speaker = _speaker = host.speaker;
     _lang = host.strings.speechLanguage;
+    _accountDetails = host.accountDetails;
     if (speaker != null && widget.speech.isNotEmpty) {
       Future.sync(() => speaker.canSpeak(_lang)).then<void>(
         (ok) {
@@ -243,6 +248,8 @@ class _FaErrorStateState extends State<FaErrorState> {
     final body = [
       if (!compact && widget.visual != null) widget.visual!,
       ...widget.notices,
+      if (_accountDetails.isNotEmpty)
+        FaErrorDetailsCard(details: _accountDetails),
     ];
     final top = [
       _header(
