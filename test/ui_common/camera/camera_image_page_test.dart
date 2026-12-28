@@ -5,11 +5,18 @@ import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_capture_action.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_host.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_image_page.dart';
+import 'package:fa_flutter_ui_kit/src/ui_common/camera/widgets/camera_switch_button.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/config/ui_common_texts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+const _backCamera = CameraDescription(
+  name: '0',
+  lensDirection: CameraLensDirection.back,
+  sensorOrientation: 90,
+);
 
 /// Models camera_android_camerax: `dispose(cameraId)` releases the last
 /// preview the plugin created, whichever controller it belonged to, and throws
@@ -19,6 +26,7 @@ class _FakeCameraPlatform extends CameraPlatform {
     required this.failingCreate,
     this.initializeError,
     this.picturePath,
+    this.cameras = const [_backCamera],
   });
 
   /// This create call fails before the plugin makes a preview, as a denied
@@ -30,18 +38,18 @@ class _FakeCameraPlatform extends CameraPlatform {
 
   /// Where takePicture says it saved the photo.
   final String? picturePath;
+
+  /// What the phone lists as its cameras.
+  List<CameraDescription> cameras;
+
+  /// The camera of each create call, in order.
+  final created = <CameraDescription>[];
   int createCalls = 0;
   bool _hasPreview = false;
   bool _surfaceReleased = false;
 
   @override
-  Future<List<CameraDescription>> availableCameras() async => const [
-        CameraDescription(
-          name: '0',
-          lensDirection: CameraLensDirection.back,
-          sensorOrientation: 90,
-        ),
-      ];
+  Future<List<CameraDescription>> availableCameras() async => cameras;
 
   @override
   Future<int> createCameraWithSettings(
@@ -49,6 +57,7 @@ class _FakeCameraPlatform extends CameraPlatform {
     MediaSettings mediaSettings,
   ) async {
     createCalls++;
+    created.add(cameraDescription);
     if (createCalls == failingCreate) {
       throw CameraException('CameraAccessDenied', 'denied');
     }
@@ -159,6 +168,7 @@ class _TestCameraImagePage extends CameraImagePage {
     super.key,
     super.captureAction,
     super.isGeoImage,
+    super.showSwitchCameraButton,
   });
 
   @override
@@ -237,6 +247,94 @@ void main() {
 
     // the page's error state, from the failed controller future
     expect(find.text('RETRY'), findsOneWidget);
+  });
+
+  group('switch camera button', () {
+    Future<_FakeCameraPlatform> openCamera(
+      WidgetTester tester,
+      CameraDescription secondCamera,
+    ) async {
+      final platform = _FakeCameraPlatform(
+        failingCreate: 0,
+        cameras: [_backCamera, secondCamera],
+      );
+      CameraPlatform.instance = platform;
+      final key = GlobalKey<CameraImagePageState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: _TestCameraImagePage(key: key, showSwitchCameraButton: true),
+        ),
+      );
+      await key.currentState!.openCamera();
+      await tester.pumpAndSettle();
+      return platform;
+    }
+
+    testWidgets('phone lists two back cameras and no front one → not shown',
+        (tester) async {
+      const secondBack = CameraDescription(
+        name: '2',
+        lensDirection: CameraLensDirection.back,
+        sensorOrientation: 90,
+      );
+
+      await openCamera(tester, secondBack);
+
+      // no camera to switch to; the switch used to null-check it and crash
+      expect(find.byType(CameraSwitchButton), findsNothing);
+    });
+
+    testWidgets(
+        'phone has a front camera, tapped twice → opens the front camera, then '
+        'the back one', (tester) async {
+      const front = CameraDescription(
+        name: '1',
+        lensDirection: CameraLensDirection.front,
+        sensorOrientation: 270,
+      );
+      final platform = await openCamera(tester, front);
+      final button = find.descendant(
+        of: find.byType(CameraSwitchButton),
+        matching: find.byType(FloatingActionButton),
+      );
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      // the first is the page opening the back camera
+      expect(platform.created, [_backCamera, front, _backCamera]);
+    });
+  });
+
+  testWidgets(
+      'capture action: cancelled after no camera was found → looks for a '
+      'camera again and opens it', (tester) async {
+    final platform = _FakeCameraPlatform(failingCreate: 0, cameras: const []);
+    CameraPlatform.instance = platform;
+    final key = GlobalKey<CameraImagePageState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: _TestCameraImagePage(
+          key: key,
+          captureAction: CameraCaptureAction(
+            label: 'Scan',
+            icon: Icons.document_scanner,
+            capture: (_) async => null,
+          ),
+        ),
+      ),
+    );
+    await key.currentState!.openCamera();
+    await tester.pumpAndSettle();
+    platform.cameras = const [_backCamera];
+
+    await tester.tap(find.text('Scan'));
+    await tester.pumpAndSettle();
+
+    // used to be an uncaught null check on the camera that was never found
+    expect(platform.created, [_backCamera]);
   });
 
   group('taking a photo', () {

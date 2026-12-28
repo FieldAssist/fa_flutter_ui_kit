@@ -194,7 +194,8 @@ class CameraImagePageState extends State<CameraImagePage> {
         },
       ),
       bottomNavigationBar: (cameras.length < 2 ||
-              !widget.showSwitchCameraButton)
+              !widget.showSwitchCameraButton ||
+              _otherCamera == null)
           ? _imgCaptureBtn(canCapture, closeGuide)
           : Row(
               mainAxisSize: MainAxisSize.min,
@@ -205,20 +206,11 @@ class CameraImagePageState extends State<CameraImagePage> {
                 CameraSwitchButton(
                   onPressed: () async {
                     _isUltraWideActive = false;
-                    if (_camera == null) {
-                      _camera = _backCamera ?? _externalCamera;
-                      return initController();
-                    }
-
-                    if (cameras.length < 2) {
+                    final next = _otherCamera;
+                    if (next == null) {
                       return;
                     }
-
-                    if (_camera!.lensDirection == CameraLensDirection.back) {
-                      _camera = _frontCamera ?? _externalCamera;
-                    } else {
-                      _camera = _backCamera ?? _externalCamera;
-                    }
+                    _camera = next;
                     return initController();
                   },
                 ),
@@ -226,6 +218,15 @@ class CameraImagePageState extends State<CameraImagePage> {
             ),
     );
   }
+
+  /// The camera the switch button goes to: one facing the other way, else an
+  /// external one. Null when there is neither, as on a phone that lists two
+  /// back cameras and no front one.
+  CameraDescription? get _otherCamera =>
+      (_camera?.lensDirection == CameraLensDirection.back
+          ? _frontCamera
+          : _backCamera) ??
+      _externalCamera;
 
   Future<void> init() async {
     // TODO(apgapg): to be removed in future
@@ -328,6 +329,11 @@ class CameraImagePageState extends State<CameraImagePage> {
     // be closed. A controller built now would never be disposed.
     if (!mounted) {
       return;
+    }
+    // No camera found yet (opening failed or is still going), and the capture
+    // action came back without a photo: look for one again.
+    if (_camera == null) {
+      return openCamera();
     }
     // Null out future first so FutureBuilder shows loading before dispose runs.
     // Without this, a frame between dispose() and the new setState() renders
