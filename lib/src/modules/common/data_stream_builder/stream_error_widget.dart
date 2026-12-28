@@ -1,103 +1,48 @@
-import 'package:fa_flutter_api_client/fa_flutter_api_client.dart';
-import 'package:fa_flutter_ui_kit/fa_flutter_ui_kit.dart';
-import 'package:fa_flutter_ui_kit/src/widgets/common/error/location_error.dart';
-import 'package:fa_flutter_ui_kit/src/widgets/common/error/server_error.dart';
-import 'package:fa_flutter_ui_kit/src/widgets/common/error/unknown_error.dart';
-import 'package:fa_flutter_ui_kit/src/widgets/common/internet_not_available.dart';
 import 'package:flutter/material.dart';
 
+import '../../../design/components/error/fa_error_host.dart';
+import '../../../design/components/error/fa_error_view.dart';
+
+/// The error screen for [streamError], picked by `FaErrorView`.
 class StreamErrorWidget extends StatelessWidget {
   const StreamErrorWidget(
     this.streamError,
     this.onTap, {
     this.userName,
     this.userErpId = '--',
-    this.currentTime = '--',
+    @Deprecated('Unused since error screens v2') this.currentTime = '--',
     this.currentAppVersion = '--',
   });
 
   final dynamic streamError;
   final VoidCallback? onTap;
+
+  /// [userName], [userErpId] and [currentAppVersion] fill the help sheet's
+  /// Details where the app's `FaErrorHost` supplies none.
   final String? userName;
   final String? userErpId;
+
+  /// Details shows when the screen appeared instead.
+  @Deprecated('Unused since error screens v2')
   final String? currentTime;
   final String? currentAppVersion;
 
+  // The constructor's '--' defaults mean "not given".
+  static String? _given(String? s) => s == '--' ? null : s;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (userName != null)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  'Name - $userName',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.greenAccent,
-                  ),
-                ),
-                Text(
-                  'ErpId - $userErpId',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.greenAccent,
-                  ),
-                ),
-                Text(
-                  'Time - $currentTime',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.greenAccent,
-                  ),
-                ),
-                Text(
-                  'Version - $currentAppVersion',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.greenAccent,
-                  ),
-                ),
-              ],
-            ),
-          SizedBox(
-            height: 5,
-          ),
-          getWidget(),
-          /*SizedBox(
-              height: 8,
-            ),
-            SupportErrorWidget(streamError),*/
-        ],
-      ),
+    return FaErrorHost(
+      // FaErrorHost.of on this widget's context reads the app's host, above.
+      data: () {
+        final app = FaErrorHost.of(context);
+        return app.copyWith(
+          userName: app.userName ?? _given(userName),
+          userId: app.userId ?? _given(userErpId),
+          appVersion: app.appVersion ?? _given(currentAppVersion),
+        );
+      },
+      child: FaErrorView(error: streamError, onRetry: onTap),
     );
-  }
-
-  Widget getWidget() {
-    if (streamError is UnauthorizedError) {
-      return UnknownErrorWidget(
-        onTap,
-        message: streamError?.toString() ?? Constants.errorSomethingWentWrong,
-        errorImage: Images.forbidden,
-        showErrorSubtitle: false,
-        errorTitle: 'Forbidden!',
-      );
-    } else if (streamError is NoInternetError) {
-      return InternetNotAvailable(onTap);
-    } else if (streamError is ClientError || streamError is ServerError) {
-      return ServerErrorWidget(streamError.toString(), onTap);
-    } else if (streamError is LocationException) {
-      return LocationErrorWidget(
-          error: streamError.toString(), onRefreshTap: onTap);
-    } else {
-      return UnknownErrorWidget(
-        onTap,
-        message: streamError?.toString() ?? Constants.errorSomethingWentWrong,
-      );
-    }
   }
 }
