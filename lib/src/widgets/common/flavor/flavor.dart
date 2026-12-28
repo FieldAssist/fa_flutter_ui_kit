@@ -19,6 +19,7 @@ enum Flavor {
   FAONE,
   COLPALGLOBAL,
   MARS,
+  ECCBC,
 }
 
 extension FlavorX on Flavor {
@@ -57,6 +58,8 @@ extension FlavorX on Flavor {
         return "COLPAL GLOBAL";
       case Flavor.MARS:
         return "MARS";
+      case Flavor.ECCBC:
+        return "ECCBC";
     }
   }
 
@@ -77,6 +80,7 @@ extension FlavorX on Flavor {
       case Flavor.DEBUGA:
       case Flavor.COLPAL:
       case Flavor.HCCB:
+      case Flavor.ECCBC:
         return Colors.red;
       case Flavor.SLMG:
         return Color(0xff94080c);
