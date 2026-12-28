@@ -13,7 +13,10 @@ Alignment _progressWidgetAlignment = Alignment.centerLeft;
 TextDirection _direction = TextDirection.ltr;
 
 bool _isShowing = false;
-late BuildContext _context, _dismissingContext;
+late BuildContext _context;
+
+/// The open loader's own route, so [ProgressDialog.hide] closes nothing else.
+Route<dynamic>? _route;
 ProgressDialogType? _progressDialogType;
 bool _barrierDismissible = true, _showLogs = false;
 
@@ -123,7 +126,13 @@ class ProgressDialog {
     try {
       if (_isShowing) {
         _isShowing = false;
-        Navigator.of(_dismissingContext).pop();
+        // Another navigation may have popped the loader already. A pop would
+        // then close the page below it.
+        final route = _route;
+        if (route == null || !route.isActive) {
+          return false;
+        }
+        route.navigator!.pop();
         if (_showLogs) debugPrint('ProgressDialog dismissed');
         return Future.value(true);
       } else {
@@ -145,7 +154,6 @@ class ProgressDialog {
           context: _context,
           barrierDismissible: _barrierDismissible,
           builder: (BuildContext context) {
-            _dismissingContext = context;
             return WillPopScope(
               onWillPop: () async => _barrierDismissible,
               child: Dialog(
@@ -163,6 +171,11 @@ class ProgressDialog {
             );
           },
         );
+        // showDialog pushed the loader synchronously, so it is the top route.
+        Navigator.of(_context, rootNavigator: true).popUntil((route) {
+          _route = route;
+          return true;
+        });
         // Delaying the function for 200 milliseconds
         // [Default transitionDuration of DialogRoute]
         await Future.delayed(Duration(milliseconds: 200));
