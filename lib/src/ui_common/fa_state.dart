@@ -19,8 +19,9 @@ abstract class FaState<T extends StatefulWidget> extends State<T> {
       return;
     }
     _isAlreadyClicked = true;
-    callback();
+    // Set before the callback, so a callback that throws is released too.
     Timer(delay, () => _isAlreadyClicked = false);
+    callback();
   }
 
   Future<void> asyncDebounce(Future<void> Function() callback) async {
@@ -28,7 +29,10 @@ abstract class FaState<T extends StatefulWidget> extends State<T> {
       return;
     }
     _isAlreadyClicked = true;
-    await callback();
-    _isAlreadyClicked = false;
+    try {
+      await callback();
+    } finally {
+      _isAlreadyClicked = false;
+    }
   }
 }
