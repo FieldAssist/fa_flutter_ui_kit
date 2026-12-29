@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fa_flutter_core/fa_flutter_core.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_image_page.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/logger.dart';
@@ -86,6 +88,21 @@ void main() {
 
     // the page's error state, not the endless loading spinner
     expect(find.text('RETRY'), findsOneWidget);
+  });
+
+  testWidgets(
+      'openCamera: run in another error zone, camera list fails to load → no '
+      'uncaught error', (tester) async {
+    await _openWithCameraListFailing(tester);
+    final page =
+        tester.state<CameraImagePageState>(find.byType(_TestCameraImagePage));
+    final uncaught = <Object>[];
+
+    await runZonedGuarded(page.openCamera, (e, _) => uncaught.add(e));
+    await tester.pumpAndSettle();
+
+    // the host would report it as a fatal
+    expect(uncaught, isEmpty);
   });
 
   testWidgets(
