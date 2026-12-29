@@ -67,7 +67,13 @@ class CameraImagePage extends StatefulWidget {
 
 class CameraImagePageState extends State<CameraImagePage> {
   CameraController? _controller;
-  Future<void>? _initializeControllerFuture;
+
+  /// Null once the camera is open, or the error that stopped it. The error is
+  /// a value because taps and frames can run in different error zones (GT
+  /// starts Flutter outside the zone it calls runApp in). A failed future does
+  /// not reach a listener in another error zone: Dart reports its error as
+  /// uncaught instead, and an `await` on it never returns.
+  Future<Object?>? _openResult;
   CameraDescription? _frontCamera;
   CameraDescription? _backCamera;
   CameraDescription? _externalCamera;
@@ -132,14 +138,14 @@ class CameraImagePageState extends State<CameraImagePage> {
       // Wait until the controller is initialized before displaying the
       // camera preview. Use a FutureBuilder to display a loading spinner
       // until the controller has finished initializing.
-      body: FutureBuilder<void>(
-        future: _initializeControllerFuture,
+      body: FutureBuilder<Object?>(
+        future: _openResult,
         builder: (context, snapshot) {
-          if (snapshot.hasError) {
+          final error = snapshot.data;
+          if (error != null) {
             return UnknownErrorWidget(
               init,
-              message: snapshot.error?.toString() ??
-                  "${UiCommonTexts().errorSomethingWentWrong}",
+              message: error.toString(),
               pop: false,
             );
           } else if (snapshot.connectionState == ConnectionState.waiting ||
@@ -259,8 +265,7 @@ class CameraImagePageState extends State<CameraImagePage> {
         return;
       }
       setState(() {
-        // ignore(): the FutureBuilder only subscribes on the next build.
-        _initializeControllerFuture = Future<void>.error(e, s)..ignore();
+        _openResult = Future.value(e);
       });
     }
   }
@@ -341,7 +346,7 @@ class CameraImagePageState extends State<CameraImagePage> {
     final oldController = _controller;
     _controller = null;
     setState(() {
-      _initializeControllerFuture = null;
+      _openResult = null;
     });
     if (oldController != null) {
       await disposeCameraController(oldController);
@@ -351,13 +356,26 @@ class CameraImagePageState extends State<CameraImagePage> {
     }
     _controller = getCameraController();
     setState(() {
-      _initializeControllerFuture = _controller!.initialize();
+      _openResult = _initialize(_controller!);
     });
+    if (await _openResult != null) {
+      return;
+    }
+
+    // Initialize zoom levels after controller is ready
+    if (widget.showFrontCamera == false && widget.showZoomControls) {
+      await _initializeZoom();
+    }
+  }
+
+  /// Starts [controller] and returns the error that stopped it, or null.
+  Future<Object?> _initialize(CameraController controller) async {
     try {
-      await _initializeControllerFuture;
+      await controller.initialize();
+      return null;
     } catch (e, s) {
-      // The FutureBuilder already shows this future's error, with RETRY.
-      // Callers that drop this future (switch camera, ultra-wide, zoom slider,
+      // The FutureBuilder shows this error, with a retry. Callers that drop
+      // initController's future (switch camera, ultra-wide, zoom slider,
       // capture action) would leak a rethrow as uncaught, e.g. a switch tap on
       // the error state after the camera permission was denied.
       // Errors too: initialize() runs only plugin code. camerax 0.6.30
@@ -365,12 +383,7 @@ class CameraImagePageState extends State<CameraImagePage> {
       // controller's create or dispose has unbound the plugin's one preview.
       // A warning, not `e`: hosts send `e` to crash reporting as a fatal.
       faUiCommonLogger.w('Camera failed to open: $e\n$s');
-      return;
-    }
-
-    // Initialize zoom levels after controller is ready
-    if (widget.showFrontCamera == false && widget.showZoomControls) {
-      await _initializeZoom();
+      return e;
     }
   }
 
@@ -463,10 +476,8 @@ class CameraImagePageState extends State<CameraImagePage> {
           }
           closeGuide?.call();
           _capturing = true;
-          try {
-            // Ensure that the camera is initialized.
-            await _initializeControllerFuture;
-          } catch (_) {
+          // Ensure that the camera is initialized.
+          if (await _openResult != null) {
             // The error state already shows this failure, with RETRY.
             _capturing = false;
             return;
@@ -549,7 +560,7 @@ class CameraImagePageState extends State<CameraImagePage> {
     final oldController = _controller;
     _controller = null;
     setState(() {
-      _initializeControllerFuture = null;
+      _openResult = null;
     });
     if (oldController != null) {
       await disposeCameraController(oldController);

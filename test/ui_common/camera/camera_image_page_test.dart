@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera_platform_interface/camera_platform_interface.dart';
+import 'package:fa_flutter_ui_kit/fa_flutter_ui_kit.dart'
+    show UnknownErrorWidget;
 import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_capture_action.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_host.dart';
 import 'package:fa_flutter_ui_kit/src/ui_common/camera/camera_image_page.dart';
@@ -225,6 +227,23 @@ void main() {
   });
 
   testWidgets(
+      'initController: run in another error zone, camera permission denied → '
+      'shows the error state', (tester) async {
+    CameraPlatform.instance = _FakeCameraPlatform(failingCreate: 1);
+    final key = GlobalKey<CameraImagePageState>();
+    await tester.pumpWidget(MaterialApp(home: _TestCameraImagePage(key: key)));
+    final state = key.currentState!;
+    await state.initCameras();
+    await state.initCamera();
+
+    await runZonedGuarded(state.initController, (_, __) {});
+    await tester.pumpAndSettle();
+
+    // not the endless loading spinner
+    expect(find.byType(UnknownErrorWidget), findsOneWidget);
+  });
+
+  testWidgets(
       'initController: the plugin throws a null check while initializing → '
       'completes and shows the error state with RETRY', (tester) async {
     // camera_android_camerax 0.6.30 null-checks getResolutionInfo() when
@@ -365,9 +384,12 @@ void main() {
       required String picturePath,
       CameraCaptureAction? captureAction,
       bool isGeoImage = false,
+      int failingCreate = 0,
     }) async {
-      CameraPlatform.instance =
-          _FakeCameraPlatform(failingCreate: 0, picturePath: picturePath);
+      CameraPlatform.instance = _FakeCameraPlatform(
+        failingCreate: failingCreate,
+        picturePath: picturePath,
+      );
       final key = GlobalKey<CameraImagePageState>();
       final popped = <File?>[];
       await tester.pumpWidget(
@@ -455,6 +477,28 @@ void main() {
       await tester.tap(shutter);
       await finishCapture(tester, popped);
 
+      expect(popped.single!.existsSync(), isTrue);
+    });
+
+    testWidgets(
+        'shutter: tapped in another error zone while the camera had failed to '
+        'open → takes the photo once it opens', (tester) async {
+      final photo = File('${dir.path}/CAP1.jpg')..writeAsBytesSync([1, 2, 3]);
+      final popped = await openCamera(
+        tester,
+        picturePath: photo.path,
+        failingCreate: 1,
+      );
+      await runZonedGuarded(() => tester.tap(shutter), (_, __) {});
+      await tester
+          .state<CameraImagePageState>(find.byType(_TestCameraImagePage))
+          .openCamera();
+      await tester.pumpAndSettle();
+
+      await tester.tap(shutter);
+      await finishCapture(tester, popped);
+
+      // the first tap must not leave the shutter dead
       expect(popped.single!.existsSync(), isTrue);
     });
 
